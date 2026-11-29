@@ -18,6 +18,15 @@ class CargoTraceWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_login_links_use_https_behind_a_proxy(): void
+    {
+        $this->withServerVariables([
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+        ])->get('/login')
+            ->assertOk()
+            ->assertSee('href="https://127.0.0.1:8000/register"', false);
+    }
+
     public function test_local_demo_button_signs_in_a_customer(): void
     {
         app()->detectEnvironment(fn () => 'local');
