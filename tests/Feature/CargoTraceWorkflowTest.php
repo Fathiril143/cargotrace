@@ -12,6 +12,8 @@ use App\Services\ExceptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\URL;
+use App\Providers\AppServiceProvider;
 use Tests\TestCase;
 
 class CargoTraceWorkflowTest extends TestCase
@@ -25,6 +27,20 @@ class CargoTraceWorkflowTest extends TestCase
         ])->get('/login')
             ->assertOk()
             ->assertSee('href="https://127.0.0.1:8000/register"', false);
+    }
+
+    public function test_login_links_use_https_when_app_url_is_https(): void
+    {
+        config()->set('app.url', 'https://cargotrace.example.test');
+        (new AppServiceProvider(app()))->boot();
+
+        try {
+            $this->get('/login')
+                ->assertOk()
+                ->assertSee('href="https://127.0.0.1:8000/register"', false);
+        } finally {
+            URL::forceScheme(null);
+        }
     }
 
     public function test_local_demo_button_signs_in_a_customer(): void
