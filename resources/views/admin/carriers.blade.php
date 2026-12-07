@@ -1,42 +1,20 @@
-@extends('layouts.app', ['title' => 'Jasa pengiriman'])
+@extends('layouts.app', ['title' => __('Jasa Pengiriman')])
 
 @section('body')
 <div class="shell">
     @include('layouts.sidebar')
 
     <main class="main">
-        <header class="topbar">
-            <div class="breadcrumb">
-                <a href="{{ route('admin.home') }}">Admin</a>
-                <span class="breadcrumb-separator"><i data-lucide="chevron-right" style="width:14px;height:14px;"></i></span>
-                <span class="breadcrumb-current">Jasa Pengiriman</span>
-            </div>
-            <div class="user-menu">
-                <div class="user-info">
-                    <div class="user-avatar" style="background:#DBEAFE;color:var(--primary);">A</div>
-                    <div class="user-meta">
-                        <span class="user-name">{{ auth()->user()->name }}</span>
-                        <span class="user-role-badge">Administrator</span>
-                    </div>
-                </div>
-                <form method="post" action="{{ route('logout') }}" style="margin:0;">
-                    @csrf
-                    <button class="button button-secondary button-sm" type="submit">
-                        <i data-lucide="log-out" style="width:14px;height:14px;"></i>
-                        <span>Keluar</span>
-                    </button>
-                </form>
-            </div>
-        </header>
+        @include('layouts.topbar', ['current' => __('Jasa Pengiriman')])
 
         <section class="content">
             <div class="page-header">
                 <div>
                     <div class="welcome-badge">
                         <i data-lucide="truck" style="width:13px;height:13px;"></i>
-                        <span>Manajemen Armada & Mitra</span>
+                        <span>{{ __('Panel Admin') }}</span>
                     </div>
-                    <h1 class="headline">Jasa Pengiriman (Carriers)</h1>
+                    <h1 class="headline">{{ __('Jasa Pengiriman') }}</h1>
                     <p class="lead">Kelola daftar ekspedisi dan armada pengiriman logistik rekanan yang tersedia saat pendaftaran shipment.</p>
                 </div>
             </div>

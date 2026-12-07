@@ -9,13 +9,15 @@ use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Models\User;
 use App\Notifications\ShipmentUpdateNotification;
+use App\Services\BarcodeService;
 use App\Services\EtaService;
 use App\Services\ExceptionService;
+use App\Services\PricingService;
 use App\Services\ShipmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -44,7 +46,10 @@ class ShipmentController extends Controller
             $query->where('customer_id', $request->user()->id);
         }
 
-        $query->when($filters['q'] ?? null, fn ($q, $value) => $q->where('shipment_number', 'like', '%'.$value.'%'))
+        $query->when($filters['q'] ?? null, fn ($q, $value) => $q->where(function ($sub) use ($value) {
+            $sub->where('shipment_number', 'like', '%'.$value.'%')
+                ->orWhere('invoice_number', 'like', '%'.$value.'%');
+        }))
             ->when($filters['status'] ?? null, fn ($q, $value) => $q->where('status', $value))
             ->when($filters['carrier_id'] ?? null, fn ($q, $value) => $q->where('carrier_id', $value))
             ->when($filters['origin_location_id'] ?? null, fn ($q, $value) => $q->where('origin_location_id', $value))
@@ -68,7 +73,7 @@ class ShipmentController extends Controller
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request, PricingService $pricing): View
     {
         abort_unless(in_array($request->user()->role, ['admin', 'operator'], true), 403);
 
@@ -76,10 +81,11 @@ class ShipmentController extends Controller
             'customers' => User::where('role', 'customer')->orderBy('name')->get(),
             'carriers' => Carrier::where('is_active', true)->orderBy('name')->get(),
             'locations' => Location::orderBy('name')->get(),
+            'tariffConfig' => $pricing->tariffConfig(),
         ]);
     }
 
-    public function edit(Request $request, Shipment $shipment): View
+    public function edit(Request $request, Shipment $shipment, PricingService $pricing): View
     {
         abort_unless(in_array($request->user()->role, ['admin', 'operator'], true), 403);
 
@@ -87,27 +93,58 @@ class ShipmentController extends Controller
             'shipment' => $shipment,
             'carriers' => Carrier::where('is_active', true)->orderBy('name')->get(),
             'locations' => Location::orderBy('name')->get(),
+            'tariffConfig' => $pricing->tariffConfig(),
         ]);
     }
 
-    public function update(Request $request, Shipment $shipment): RedirectResponse
+    public function update(Request $request, Shipment $shipment, PricingService $pricing): RedirectResponse
     {
         abort_unless(in_array($request->user()->role, ['admin', 'operator'], true), 403);
         $data = $request->validate([
             'carrier_id' => ['required', 'exists:carriers,id'],
             'origin_location_id' => ['required', 'exists:locations,id', 'different:destination_location_id'],
             'destination_location_id' => ['required', 'exists:locations,id'],
+            'sender_name' => ['nullable', 'string', 'max:120'],
+            'sender_phone' => ['nullable', 'string', 'max:40'],
+            'sender_address' => ['nullable', 'string', 'max:500'],
+            'recipient_name' => ['nullable', 'string', 'max:120'],
+            'recipient_phone' => ['nullable', 'string', 'max:40'],
+            'recipient_address' => ['nullable', 'string', 'max:500'],
             'cargo_type' => ['required', 'string', 'max:120'],
-            'weight_kg' => ['nullable', 'numeric', 'min:0'], 'volume_m3' => ['nullable', 'numeric', 'min:0'],
-            'expected_departure_at' => ['required', 'date'], 'expected_arrival_at' => ['required', 'date', 'after:expected_departure_at'],
+            'service_type' => ['nullable', Rule::in(Shipment::SERVICE_TYPES)],
+            'weight_kg' => ['nullable', 'numeric', 'min:0'],
+            'volume_m3' => ['nullable', 'numeric', 'min:0'],
+            'dimensions_cm' => ['nullable', 'string', 'max:60'],
+            'include_insurance' => ['nullable', 'boolean'],
+            'payment_method' => ['nullable', Rule::in(Shipment::PAYMENT_METHODS)],
+            'expected_departure_at' => ['required', 'date'],
+            'expected_arrival_at' => ['required', 'date', 'after:expected_departure_at'],
             'estimated_arrival_at' => ['nullable', 'date'],
         ]);
         $this->ensureActiveReferences($data);
+
+        $serviceType = $data['service_type'] ?? $shipment->service_type ?? 'REGULAR';
+        $weightKg = (float) ($data['weight_kg'] ?? $shipment->weight_kg ?? 1);
+        $includeInsurance = $request->has('include_insurance')
+            ? $request->boolean('include_insurance')
+            : ((float) $shipment->insurance_fee > 0);
+        unset($data['include_insurance']);
+
+        $calculated = $pricing->calculate($weightKg, $serviceType, $includeInsurance);
+        $data = [
+            ...$data,
+            'service_type' => $serviceType,
+            'base_rate' => $calculated['base_rate'],
+            'insurance_fee' => $calculated['insurance_fee'],
+            'tax_amount' => $calculated['tax_amount'],
+            'total_amount' => $calculated['total_amount'],
+        ];
+
         $before = $shipment->only(array_keys($data));
         $shipment->update($data);
         AuditLog::create(['user_id' => $request->user()->id, 'action' => 'shipment.updated', 'entity_type' => Shipment::class, 'entity_id' => $shipment->id, 'details' => ['before' => $before, 'after' => $data], 'ip_address' => $request->ip()]);
 
-        return redirect()->route('shipments.show', $shipment)->with('success', 'Data shipment diperbarui.');
+        return redirect()->route('shipments.show', $shipment)->with('success', __('Data shipment diperbarui.'));
     }
 
     public function destroy(Request $request, Shipment $shipment): RedirectResponse
@@ -117,10 +154,10 @@ class ShipmentController extends Controller
         $shipment->delete();
         AuditLog::create(['user_id' => $request->user()->id, 'action' => 'shipment.deleted', 'entity_type' => Shipment::class, 'entity_id' => $shipment->id, 'details' => ['shipment_number' => $reference], 'ip_address' => $request->ip()]);
 
-        return redirect()->route('shipments.index')->with('success', "Shipment {$reference} diarsipkan.");
+        return redirect()->route('shipments.index')->with('success', __('Shipment diarsipkan.'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, PricingService $pricing): RedirectResponse
     {
         abort_unless(in_array($request->user()->role, ['admin', 'operator'], true), 403);
 
@@ -129,9 +166,20 @@ class ShipmentController extends Controller
             'carrier_id' => ['required', 'exists:carriers,id'],
             'origin_location_id' => ['required', 'exists:locations,id', 'different:destination_location_id'],
             'destination_location_id' => ['required', 'exists:locations,id'],
+            'sender_name' => ['nullable', 'string', 'max:120'],
+            'sender_phone' => ['nullable', 'string', 'max:40'],
+            'sender_address' => ['nullable', 'string', 'max:500'],
+            'recipient_name' => ['nullable', 'string', 'max:120'],
+            'recipient_phone' => ['nullable', 'string', 'max:40'],
+            'recipient_address' => ['nullable', 'string', 'max:500'],
             'cargo_type' => ['required', 'string', 'max:120'],
+            'service_type' => ['nullable', Rule::in(Shipment::SERVICE_TYPES)],
             'weight_kg' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'volume_m3' => ['nullable', 'numeric', 'min:0', 'max:9999999.999'],
+            'dimensions_cm' => ['nullable', 'string', 'max:60'],
+            'include_insurance' => ['nullable', 'boolean'],
+            'payment_method' => ['nullable', Rule::in(Shipment::PAYMENT_METHODS)],
+            'payment_status' => ['nullable', Rule::in(Shipment::PAYMENT_STATUSES)],
             'expected_departure_at' => ['required', 'date'],
             'expected_arrival_at' => ['required', 'date', 'after:expected_departure_at'],
             'items' => ['nullable', 'array', 'max:100'],
@@ -144,18 +192,47 @@ class ShipmentController extends Controller
         ];
         $data = $request->validate($rules);
         $customerId = $data['customer_id'];
-        abort_unless(User::whereKey($customerId)->where('role', 'customer')->exists(), 422, 'Akun pemilik shipment harus berperan sebagai customer.');
+        $customer = User::whereKey($customerId)->where('role', 'customer')->first();
+        abort_unless($customer !== null, 422, 'Akun pemilik shipment harus berperan sebagai customer.');
         unset($data['customer_id']);
         $this->ensureActiveReferences($data);
         $items = $data['items'] ?? [];
-        unset($data['items']);
+        unset($data['items'], $data['include_insurance']);
+
+        $serviceType = $data['service_type'] ?? 'REGULAR';
+        $weightKg = (float) ($data['weight_kg'] ?? 1);
+        $includeInsurance = $request->boolean('include_insurance');
+        $paymentMethod = $data['payment_method'] ?? 'TRANSFER';
+        $paymentStatus = $data['payment_status'] ?? ($paymentMethod === 'CASH' ? 'PAID' : 'UNPAID');
+        $paidAt = $paymentStatus === 'PAID' ? now() : null;
+
+        $calculated = $pricing->calculate($weightKg, $serviceType, $includeInsurance);
 
         do {
             $number = 'CT-'.now()->format('ymd').'-'.Str::upper(Str::random(6));
         } while (Shipment::where('shipment_number', $number)->exists());
 
-        $shipment = DB::transaction(function () use ($data, $items, $number, $request, $customerId) {
-            $shipment = Shipment::create([...$data, 'customer_id' => $customerId, 'shipment_number' => $number]);
+        do {
+            $invoiceNumber = 'INV-'.now()->format('ymd').'-'.Str::upper(Str::random(6));
+        } while (Shipment::where('invoice_number', $invoiceNumber)->exists());
+
+        $shipment = DB::transaction(function () use ($data, $items, $number, $invoiceNumber, $request, $customerId, $customer, $serviceType, $paymentMethod, $paymentStatus, $paidAt, $calculated) {
+            $shipment = Shipment::create([
+                ...$data,
+                'customer_id' => $customerId,
+                'shipment_number' => $number,
+                'invoice_number' => $invoiceNumber,
+                'recipient_name' => $data['recipient_name'] ?? $customer->name,
+                'service_type' => $serviceType,
+                'base_rate' => $calculated['base_rate'],
+                'insurance_fee' => $calculated['insurance_fee'],
+                'tax_amount' => $calculated['tax_amount'],
+                'total_amount' => $calculated['total_amount'],
+                'payment_method' => $paymentMethod,
+                'payment_status' => $paymentStatus,
+                'paid_at' => $paidAt,
+                'public_token' => Str::random(32),
+            ]);
             $shipment->events()->create([
                 'event_type' => 'CREATED',
                 'occurred_at' => now(),
@@ -170,7 +247,13 @@ class ShipmentController extends Controller
                 'action' => 'shipment.created',
                 'entity_type' => Shipment::class,
                 'entity_id' => $shipment->id,
-                'details' => ['shipment_number' => $number, 'item_count' => count($items)],
+                'details' => [
+                    'shipment_number' => $number,
+                    'invoice_number' => $invoiceNumber,
+                    'total_amount' => $calculated['total_amount'],
+                    'payment_status' => $paymentStatus,
+                    'item_count' => count($items),
+                ],
                 'ip_address' => $request->ip(),
             ]);
 
@@ -178,7 +261,7 @@ class ShipmentController extends Controller
         });
         $shipment->customer->notify(new ShipmentUpdateNotification($shipment, 'Shipment dibuat', "Shipment {$number} sudah terdaftar di CargoTrace."));
 
-        return redirect()->route('shipments.show', $shipment)->with('success', 'Shipment berhasil dibuat dan dapat dipantau oleh customer yang dipilih.');
+        return redirect()->route('shipments.receipt', $shipment)->with('success', __('Shipment berhasil dibuat dan struk pembayaran siap dicetak.'));
     }
 
     public function show(Request $request, Shipment $shipment, EtaService $eta): View
@@ -207,6 +290,54 @@ class ShipmentController extends Controller
         ]);
     }
 
+    public function receipt(Request $request, Shipment $shipment, BarcodeService $barcode): View
+    {
+        $this->ensureVisible($request, $shipment);
+        $shipment->load(['carrier', 'origin', 'destination', 'customer', 'items']);
+
+        return view('shipments.receipt', [
+            'shipment' => $shipment,
+            'barcodeSvg' => $barcode->code128Svg($shipment->shipment_number),
+            'publicMode' => false,
+        ]);
+    }
+
+    public function confirmPayment(Request $request, Shipment $shipment): RedirectResponse
+    {
+        abort_unless(in_array($request->user()->role, ['admin', 'operator'], true), 403);
+
+        if ($shipment->payment_status !== 'PAID') {
+            $shipment->update([
+                'payment_status' => 'PAID',
+                'paid_at' => now(),
+            ]);
+
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'shipment.payment_confirmed',
+                'entity_type' => Shipment::class,
+                'entity_id' => $shipment->id,
+                'details' => [
+                    'shipment_number' => $shipment->shipment_number,
+                    'invoice_number' => $shipment->invoice_number,
+                    'total_amount' => $shipment->total_amount,
+                    'confirmed_by_role' => $request->user()->role,
+                ],
+                'ip_address' => $request->ip(),
+            ]);
+
+            if ($request->user()->role !== 'customer') {
+                $shipment->customer->notify(new ShipmentUpdateNotification(
+                    $shipment,
+                    'Pembayaran Dikonfirmasi',
+                    "Pembayaran untuk shipment {$shipment->shipment_number} telah berstatus LUNAS."
+                ));
+            }
+        }
+
+        return back()->with('success', __('Status pembayaran berhasil diperbarui menjadi Lunas.'));
+    }
+
     public function transition(Request $request, Shipment $shipment, ShipmentService $service): RedirectResponse
     {
         abort_unless(in_array($request->user()->role, ['admin', 'operator'], true), 403);
@@ -219,7 +350,7 @@ class ShipmentController extends Controller
         ]);
         $service->transition($shipment, $data['status'], $request->user(), $data);
 
-        return back()->with('success', 'Status shipment berhasil diperbarui.');
+        return back()->with('success', __('Status shipment berhasil diperbarui.'));
     }
 
     public function tracking(Request $request, Shipment $shipment, ShipmentService $service): RedirectResponse
@@ -235,7 +366,7 @@ class ShipmentController extends Controller
         ]);
         $service->recordEvent($shipment, $request->user(), $data);
 
-        return back()->with('success', 'Tracking event berhasil ditambahkan.');
+        return back()->with('success', __('Tracking event berhasil ditambahkan.'));
     }
 
     public function openException(Request $request, Shipment $shipment, ExceptionService $service): RedirectResponse
@@ -248,7 +379,7 @@ class ShipmentController extends Controller
         ]);
         $service->open($shipment, $request->user(), $data);
 
-        return back()->with('success', 'Exception berhasil dicatat.');
+        return back()->with('success', __('Exception berhasil dicatat.'));
     }
 
     public function updateException(Request $request, ShipmentException $exception, ExceptionService $service): RedirectResponse
@@ -260,7 +391,7 @@ class ShipmentController extends Controller
         ]);
         $service->update($exception, $request->user(), $data['status'], $data['description'] ?? null);
 
-        return back()->with('success', 'Status exception diperbarui.');
+        return back()->with('success', __('Status exception diperbarui.'));
     }
 
     private function ensureVisible(Request $request, Shipment $shipment): void

@@ -1,42 +1,20 @@
-@extends('layouts.app', ['title' => 'Lokasi'])
+@extends('layouts.app', ['title' => __('Titik Lokasi')])
 
 @section('body')
 <div class="shell">
     @include('layouts.sidebar')
 
     <main class="main">
-        <header class="topbar">
-            <div class="breadcrumb">
-                <a href="{{ route('admin.home') }}">Admin</a>
-                <span class="breadcrumb-separator"><i data-lucide="chevron-right" style="width:14px;height:14px;"></i></span>
-                <span class="breadcrumb-current">Titik Lokasi</span>
-            </div>
-            <div class="user-menu">
-                <div class="user-info">
-                    <div class="user-avatar" style="background:#DBEAFE;color:var(--primary);">A</div>
-                    <div class="user-meta">
-                        <span class="user-name">{{ auth()->user()->name }}</span>
-                        <span class="user-role-badge">Administrator</span>
-                    </div>
-                </div>
-                <form method="post" action="{{ route('logout') }}" style="margin:0;">
-                    @csrf
-                    <button class="button button-secondary button-sm" type="submit">
-                        <i data-lucide="log-out" style="width:14px;height:14px;"></i>
-                        <span>Keluar</span>
-                    </button>
-                </form>
-            </div>
-        </header>
+        @include('layouts.topbar', ['current' => __('Titik Lokasi')])
 
         <section class="content">
             <div class="page-header">
                 <div>
                     <div class="welcome-badge">
                         <i data-lucide="map-pin" style="width:13px;height:13px;"></i>
-                        <span>Geocoding & Master Lokasi</span>
+                        <span>{{ __('Panel Admin') }}</span>
                     </div>
-                    <h1 class="headline">Titik Lokasi & Checkpoint</h1>
+                    <h1 class="headline">{{ __('Titik Lokasi') }}</h1>
                     <p class="lead">Kelola basis data titik asal, pelabuhan, bandara, hub transit, dan koordinat GPS rute peta. Pencarian otomatis didukung oleh Open-Meteo Geocoding.</p>
                 </div>
             </div>

@@ -4,15 +4,24 @@
 <main class="auth-wrap">
     <!-- Strict Light Enterprise Story Panel -->
     <section class="auth-story">
-        <a class="brand-container" href="/" style="padding:0;border:none;margin-bottom:0;">
-            <div class="brand-icon">
-                <i data-lucide="box" style="width:20px;height:20px;stroke-width:2.2px;"></i>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <a class="brand-container" href="/" style="padding:0;border:none;margin-bottom:0;">
+                <div class="brand-icon">
+                    <i data-lucide="box" style="width:20px;height:20px;stroke-width:2.2px;"></i>
+                </div>
+                <div class="brand-text">
+                    <div class="brand-title">Cargo<span>Trace</span></div>
+                    <div class="brand-badge">Enterprise Visibility Platform</div>
+                </div>
+            </a>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <a href="{{ route('public.track') }}" class="button button-secondary button-sm">
+                    <i data-lucide="search" style="width:14px;height:14px;color:var(--primary);"></i>
+                    <span>{{ __('Cek Resi Publik') }}</span>
+                </a>
+                @include('layouts.lang-switcher')
             </div>
-            <div class="brand-text">
-                <div class="brand-title">Cargo<span>Trace</span></div>
-                <div class="brand-badge">Enterprise Visibility Platform</div>
-            </div>
-        </a>
+        </div>
 
         <div style="margin:48px 0;">
             <div class="welcome-badge">
@@ -48,7 +57,7 @@
     <section class="auth-form-wrap">
         <form class="auth-form" method="post" action="{{ route('register.store') }}">
             @csrf
-            <h2>Buat Akun Customer</h2>
+            <h2>{{ __('Buat Akun Customer') }}</h2>
             <p class="sub">Pendaftaran mandiri khusus customer korporat dan perorangan.</p>
 
             <div class="field">
@@ -58,29 +67,29 @@
             </div>
 
             <div class="field">
-                <label for="email">Alamat Email Bisnis</label>
+                <label for="email">{{ __('Alamat Email') }}</label>
                 <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="nama@perusahaan.com" required>
                 @error('email')<div class="error"><i data-lucide="alert-circle" style="width:12px;height:12px;"></i> {{ $message }}</div>@enderror
             </div>
 
             <div class="field">
-                <label for="password">Kata Sandi (Min. 8 Karakter)</label>
-                <input id="password" type="password" name="password" autocomplete="new-password" placeholder="Buat kata sandi aman..." required>
+                <label for="password">{{ __('Kata Sandi') }}</label>
+                <input id="password" type="password" name="password" autocomplete="new-password" placeholder="••••••••" required>
                 @error('password')<div class="error"><i data-lucide="alert-circle" style="width:12px;height:12px;"></i> {{ $message }}</div>@enderror
             </div>
 
             <div class="field">
                 <label for="password_confirmation">Konfirmasi Kata Sandi</label>
-                <input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" placeholder="Ulangi kata sandi..." required>
+                <input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" placeholder="••••••••" required>
             </div>
 
             <button class="button" type="submit" style="width:100%;height:42px;margin-top:8px;">
                 <i data-lucide="user-check" style="width:16px;height:16px;"></i>
-                <span>Buat Akun Customer</span>
+                <span>{{ __('Buat Akun Customer') }}</span>
             </button>
 
             <div class="small-link">
-                Sudah memiliki akun CargoTrace? <a href="{{ route('login') }}">Masuk sekarang</a>
+                {{ __('Sudah memiliki akun CargoTrace?') }} <a href="{{ route('login') }}">{{ __('Masuk sekarang') }}</a>
             </div>
         </form>
     </section>

@@ -126,11 +126,11 @@
 @section('body')
 @php
     $statusLabels = [
-        'CREATED' => 'Menunggu diproses',
-        'BOOKED' => 'Sudah dipesan',
-        'PICKED_UP' => 'Sudah dijemput',
-        'IN_TRANSIT' => 'Dalam perjalanan',
-        'DELIVERED' => 'Terkirim'
+        'CREATED' => __('Menunggu diproses'),
+        'BOOKED' => __('Sudah dipesan'),
+        'PICKED_UP' => __('Sudah dijemput'),
+        'IN_TRANSIT' => __('Dalam perjalanan'),
+        'DELIVERED' => __('Terkirim')
     ];
 @endphp
 
@@ -138,29 +138,7 @@
     @include('layouts.sidebar')
 
     <main class="main">
-        <header class="topbar">
-            <div class="breadcrumb">
-                <a href="{{ route('admin.home') }}">CargoTrace</a>
-                <span class="breadcrumb-separator"><i data-lucide="chevron-right" style="width:14px;height:14px;"></i></span>
-                <span class="breadcrumb-current">Dashboard Admin</span>
-            </div>
-            <div class="user-menu">
-                <div class="user-info">
-                    <div class="user-avatar" style="background:#DBEAFE;color:var(--primary);">A</div>
-                    <div class="user-meta">
-                        <span class="user-name">{{ auth()->user()->name }}</span>
-                        <span class="user-role-badge">Administrator</span>
-                    </div>
-                </div>
-                <form method="post" action="{{ route('logout') }}" style="margin:0;">
-                    @csrf
-                    <button class="button button-secondary button-sm" type="submit">
-                        <i data-lucide="log-out" style="width:14px;height:14px;"></i>
-                        <span>Keluar</span>
-                    </button>
-                </form>
-            </div>
-        </header>
+        @include('layouts.topbar', ['current' => __('Dashboard Admin')])
 
         <section class="content">
             <!-- Enterprise Light Hero Banner -->
@@ -168,14 +146,14 @@
                 <div>
                     <div class="welcome-badge">
                         <i data-lucide="shield" style="width:13px;height:13px;"></i>
-                        <span>Konsol Eksekutif & Manajemen Kargo</span>
+                        <span>{{ __('Konsol Administrasi CargoTrace') }}</span>
                     </div>
-                    <h1 class="headline">Dashboard Admin</h1>
+                    <h1 class="headline">{{ __('Dashboard Admin') }}</h1>
                     <p class="lead">Buat shipment untuk customer, awasi operasional armada, dan pantau seluruh pergerakan logistik B2B secara terpusat.</p>
                 </div>
                 <a class="button" href="{{ route('shipments.create') }}">
                     <i data-lucide="plus" style="width:16px;height:16px;"></i>
-                    <span>Buat shipment baru</span>
+                    <span>{{ __('Buat shipment baru') }}</span>
                 </a>
             </div>
 

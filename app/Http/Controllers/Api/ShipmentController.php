@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\Shipment;
 use App\Models\ShipmentException;
 use App\Services\ExceptionService;
+use App\Services\PricingService;
 use App\Services\ShipmentService;
 use App\Notifications\ShipmentUpdateNotification;
 use Illuminate\Http\JsonResponse;
@@ -60,14 +61,26 @@ class ShipmentController extends Controller
         ]]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, PricingService $pricing): JsonResponse
     {
         abort_unless(in_array($request->user()->role, ['admin', 'operator'], true), 403);
         $data = $request->validate([
             'customer_id' => ['required', 'exists:users,id'], 'carrier_id' => ['required', 'exists:carriers,id'],
             'origin_location_id' => ['required', 'exists:locations,id', 'different:destination_location_id'],
-            'destination_location_id' => ['required', 'exists:locations,id'], 'cargo_type' => ['required', 'string', 'max:120'],
+            'destination_location_id' => ['required', 'exists:locations,id'],
+            'sender_name' => ['nullable', 'string', 'max:120'],
+            'sender_phone' => ['nullable', 'string', 'max:40'],
+            'sender_address' => ['nullable', 'string', 'max:500'],
+            'recipient_name' => ['nullable', 'string', 'max:120'],
+            'recipient_phone' => ['nullable', 'string', 'max:40'],
+            'recipient_address' => ['nullable', 'string', 'max:500'],
+            'cargo_type' => ['required', 'string', 'max:120'],
+            'service_type' => ['nullable', Rule::in(Shipment::SERVICE_TYPES)],
             'weight_kg' => ['nullable', 'numeric', 'min:0'], 'volume_m3' => ['nullable', 'numeric', 'min:0'],
+            'dimensions_cm' => ['nullable', 'string', 'max:60'],
+            'include_insurance' => ['nullable', 'boolean'],
+            'payment_method' => ['nullable', Rule::in(Shipment::PAYMENT_METHODS)],
+            'payment_status' => ['nullable', Rule::in(Shipment::PAYMENT_STATUSES)],
             'expected_departure_at' => ['required', 'date'], 'expected_arrival_at' => ['required', 'date', 'after:expected_departure_at'],
             'items' => ['nullable', 'array', 'max:100'], 'items.*.sku' => ['nullable', 'string', 'max:80'],
             'items.*.description' => ['required_with:items', 'string', 'max:255'], 'items.*.quantity' => ['required_with:items', 'integer', 'min:1'],
@@ -78,10 +91,31 @@ class ShipmentController extends Controller
         abort_unless(Location::whereKey($data['origin_location_id'])->exists(), 422, 'Lokasi asal tidak tersedia.');
         abort_unless(Location::whereKey($data['destination_location_id'])->exists(), 422, 'Lokasi tujuan tidak tersedia.');
         $items = $data['items'] ?? [];
-        unset($data['items']);
+        unset($data['items'], $data['include_insurance']);
+        $serviceType = $data['service_type'] ?? 'REGULAR';
+        $weightKg = (float) ($data['weight_kg'] ?? 1);
+        $includeInsurance = $request->boolean('include_insurance');
+        $paymentMethod = $data['payment_method'] ?? 'TRANSFER';
+        $paymentStatus = $data['payment_status'] ?? ($paymentMethod === 'CASH' ? 'PAID' : 'UNPAID');
+        $calculated = $pricing->calculate($weightKg, $serviceType, $includeInsurance);
+
         do { $number = 'CT-'.now()->format('ymd').'-'.Str::upper(Str::random(6)); } while (Shipment::where('shipment_number', $number)->exists());
-        $shipment = DB::transaction(function () use ($data, $items, $number, $request) {
-            $shipment = Shipment::create([...$data, 'shipment_number' => $number]);
+        do { $invoiceNumber = 'INV-'.now()->format('ymd').'-'.Str::upper(Str::random(6)); } while (Shipment::where('invoice_number', $invoiceNumber)->exists());
+        $shipment = DB::transaction(function () use ($data, $items, $number, $invoiceNumber, $request, $serviceType, $paymentMethod, $paymentStatus, $calculated) {
+            $shipment = Shipment::create([
+                ...$data,
+                'shipment_number' => $number,
+                'invoice_number' => $invoiceNumber,
+                'service_type' => $serviceType,
+                'base_rate' => $calculated['base_rate'],
+                'insurance_fee' => $calculated['insurance_fee'],
+                'tax_amount' => $calculated['tax_amount'],
+                'total_amount' => $calculated['total_amount'],
+                'payment_method' => $paymentMethod,
+                'payment_status' => $paymentStatus,
+                'paid_at' => $paymentStatus === 'PAID' ? now() : null,
+                'public_token' => Str::random(32),
+            ]);
             $shipment->events()->create([
                 'event_type' => 'CREATED',
                 'occurred_at' => now(),
@@ -89,7 +123,7 @@ class ShipmentController extends Controller
                 'created_by' => $request->user()->id,
             ]);
             if ($items) { $shipment->items()->createMany($items); }
-            AuditLog::create(['user_id' => $request->user()->id, 'action' => 'shipment.created', 'entity_type' => Shipment::class, 'entity_id' => $shipment->id, 'details' => ['shipment_number' => $number, 'item_count' => count($items)], 'ip_address' => $request->ip()]);
+            AuditLog::create(['user_id' => $request->user()->id, 'action' => 'shipment.created', 'entity_type' => Shipment::class, 'entity_id' => $shipment->id, 'details' => ['shipment_number' => $number, 'invoice_number' => $invoiceNumber, 'total_amount' => $calculated['total_amount'], 'item_count' => count($items)], 'ip_address' => $request->ip()]);
 
             return $shipment->fresh(['customer', 'items', 'carrier', 'origin', 'destination']);
         });

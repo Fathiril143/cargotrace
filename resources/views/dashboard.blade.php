@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Ringkasan'])
+@extends('layouts.app', ['title' => __('Ringkasan')])
 
 @section('head')
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
@@ -139,11 +139,11 @@
 @php
     $isCustomer = auth()->user()->role === 'customer';
     $statusLabels = [
-        'CREATED' => 'Menunggu proses',
-        'BOOKED' => 'Dipesan',
-        'PICKED_UP' => 'Sudah dijemput',
-        'IN_TRANSIT' => 'Dalam perjalanan',
-        'DELIVERED' => 'Terkirim'
+        'CREATED' => __('Menunggu diproses'),
+        'BOOKED' => __('Dipesan'),
+        'PICKED_UP' => __('Sudah dijemput'),
+        'IN_TRANSIT' => __('Dalam perjalanan'),
+        'DELIVERED' => __('Terkirim')
     ];
 @endphp
 
@@ -151,49 +151,27 @@
     @include('layouts.sidebar')
 
     <main class="main">
-        <header class="topbar">
-            <div class="breadcrumb">
-                <a href="{{ route('dashboard') }}">CargoTrace</a>
-                <span class="breadcrumb-separator"><i data-lucide="chevron-right" style="width:14px;height:14px;"></i></span>
-                <span class="breadcrumb-current">Ringkasan</span>
-            </div>
-            <div class="user-menu">
-                <div class="user-info">
-                    <div class="user-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
-                    <div class="user-meta">
-                        <span class="user-name">{{ auth()->user()->name }}</span>
-                        <span class="user-role-badge">{{ ucfirst(auth()->user()->role) }}</span>
-                    </div>
-                </div>
-                <form method="post" action="{{ route('logout') }}" style="margin:0;">
-                    @csrf
-                    <button class="button button-secondary button-sm" type="submit">
-                        <i data-lucide="log-out" style="width:14px;height:14px;"></i>
-                        <span>Keluar</span>
-                    </button>
-                </form>
-            </div>
-        </header>
+        @include('layouts.topbar', ['current' => __('Ringkasan')])
 
         <section class="content">
             <div class="dashboard-header">
                 <div>
                     <div class="welcome-badge">
                         <i data-lucide="sparkles" style="width:13px;height:13px;"></i>
-                        <span>Portal Enterprise Logistik</span>
+                        <span>{{ __('Portal Enterprise Logistik') }}</span>
                     </div>
-                    <h1 class="headline">{{ $isCustomer ? 'Pesanan saya' : 'Ringkasan pengiriman' }}</h1>
+                    <h1 class="headline">{{ $isCustomer ? __('Pesanan saya') : __('Ringkasan pengiriman') }}</h1>
                     <p class="lead">{{ $isCustomer ? 'Pantau shipment yang dibuat tim CargoTrace untukmu: status, perkiraan tiba, dan perjalanan barang.' : 'Pantau status pengiriman, keterlambatan, dan kendala operasional secara real-time.' }}</p>
                 </div>
                 @if ($isCustomer)
                     <a class="button" href="{{ route('shipments.index') }}">
                         <i data-lucide="package" style="width:16px;height:16px;"></i>
-                        <span>Lihat shipment saya</span>
+                        <span>{{ __('Lihat shipment saya') }}</span>
                     </a>
                 @elseif (auth()->user()->role === 'admin' || auth()->user()->role === 'operator')
                     <a class="button" href="{{ route('shipments.create') }}">
                         <i data-lucide="plus" style="width:16px;height:16px;"></i>
-                        <span>Buat shipment baru</span>
+                        <span>{{ __('Buat shipment baru') }}</span>
                     </a>
                 @endif
             </div>
@@ -201,23 +179,23 @@
             @if ($isCustomer)
                 <div class="action-banner">
                     <div>
-                        <h2>Pantau pengirimanmu</h2>
+                        <h2>{{ __('Pantau pengirimanmu') }}</h2>
                         <p>Shipment dibuat oleh tim operasional CargoTrace. Pilih salah satu pengiriman untuk melihat status live, rute perjalanan pada peta, dan riwayat checkpoint.</p>
                     </div>
                     <a class="button button-secondary" href="{{ route('tracking.index') }}">
-                        <span>Lihat riwayat tracking</span>
+                        <span>{{ __('Lihat riwayat tracking') }}</span>
                         <i data-lucide="arrow-right" style="width:15px;height:15px;"></i>
                     </a>
                 </div>
             @elseif (auth()->user()->role === 'admin')
                 <div class="action-banner">
                     <div>
-                        <h2>Konsol Administrasi CargoTrace</h2>
+                        <h2>{{ __('Konsol Administrasi CargoTrace') }}</h2>
                         <p>Kelola akun pengguna, armada jasa pengiriman rekanan, database lokasi, dan audit log keamanan operasional.</p>
                     </div>
                     <a class="button button-secondary" href="{{ route('admin.home') }}">
                         <i data-lucide="settings" style="width:15px;height:15px;"></i>
-                        <span>Buka Admin Console</span>
+                        <span>{{ __('Buka Admin Console') }}</span>
                     </a>
                 </div>
             @endif
@@ -226,33 +204,33 @@
             <div class="kpi-grid">
                 <article class="kpi-card">
                     <div class="kpi-top">
-                        <span class="kpi-label">{{ $isCustomer ? 'Total Pesanan' : 'Total Shipment' }}</span>
+                        <span class="kpi-label">{{ $isCustomer ? __('Total Pesanan') : __('Total Shipment') }}</span>
                         <div class="kpi-icon-wrap kpi-icon-blue">
                             <i data-lucide="package" style="width:18px;height:18px;"></i>
                         </div>
                     </div>
                     <div>
                         <div class="kpi-value font-mono">{{ number_format($total) }}</div>
-                        <div class="kpi-subtitle">Semua order terdaftar</div>
+                        <div class="kpi-subtitle">{{ __('Semua order terdaftar') }}</div>
                     </div>
                 </article>
 
                 <article class="kpi-card">
                     <div class="kpi-top">
-                        <span class="kpi-label">Dalam Perjalanan</span>
+                        <span class="kpi-label">{{ __('Dalam Perjalanan') }}</span>
                         <div class="kpi-icon-wrap kpi-icon-blue">
                             <i data-lucide="truck" style="width:18px;height:18px;"></i>
                         </div>
                     </div>
                     <div>
                         <div class="kpi-value font-mono">{{ number_format($inTransit) }}</div>
-                        <div class="kpi-subtitle">Aktif menuju tujuan</div>
+                        <div class="kpi-subtitle">{{ __('Aktif menuju tujuan') }}</div>
                     </div>
                 </article>
 
                 <article class="kpi-card">
                     <div class="kpi-top">
-                        <span class="kpi-label">Terlambat</span>
+                        <span class="kpi-label">{{ __('Terlambat') }}</span>
                         <div class="kpi-icon-wrap kpi-icon-amber">
                             <i data-lucide="clock" style="width:18px;height:18px;"></i>
                         </div>
@@ -265,7 +243,7 @@
 
                 <article class="kpi-card">
                     <div class="kpi-top">
-                        <span class="kpi-label">Kendala Terbuka</span>
+                        <span class="kpi-label">{{ __('Kendala Terbuka') }}</span>
                         <div class="kpi-icon-wrap kpi-icon-rose">
                             <i data-lucide="alert-triangle" style="width:18px;height:18px;"></i>
                         </div>
@@ -283,7 +261,7 @@
                     <div class="chart-header">
                         <div class="chart-title">
                             <i data-lucide="pie-chart" style="width:16px;height:16px;color:var(--primary);"></i>
-                            <span>{{ $isCustomer ? 'Status Pesanan' : 'Distribusi Status Pengiriman' }}</span>
+                            <span>{{ $isCustomer ? __('Status Pesanan') : __('Distribusi Status Pengiriman') }}</span>
                         </div>
                         <span class="chart-badge font-mono">{{ number_format($total) }} total</span>
                     </div>
@@ -304,7 +282,7 @@
                     <div class="chart-header">
                         <div class="chart-title">
                             <i data-lucide="bar-chart-2" style="width:16px;height:16px;color:var(--primary);"></i>
-                            <span>{{ $isCustomer ? 'Jasa Pengiriman Digunakan' : 'Volume Per Jasa Pengiriman' }}</span>
+                            <span>{{ $isCustomer ? __('Jasa Pengiriman Digunakan') : __('Volume Per Jasa Pengiriman') }}</span>
                         </div>
                         <span class="chart-badge font-mono">{{ $byCarrier->count() }} vendor</span>
                     </div>
@@ -326,11 +304,11 @@
             <article class="table-panel">
                 <div class="table-panel-header">
                     <div class="table-panel-title">
-                        <h2>{{ $isCustomer ? 'Pesanan terbaru' : 'Pengiriman terbaru' }}</h2>
+                        <h2>{{ $isCustomer ? __('Pesanan terbaru') : __('Pengiriman terbaru') }}</h2>
                         <p>Daftar shipment paling mutakhir yang terdaftar pada sistem.</p>
                     </div>
                     <a href="{{ route('shipments.index') }}" class="button button-secondary button-sm">
-                        <span>Lihat semua</span>
+                        <span>{{ __('Lihat semua') }}</span>
                         <i data-lucide="arrow-right" style="width:14px;height:14px;"></i>
                     </a>
                 </div>
@@ -338,11 +316,11 @@
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Tracking ID</th>
-                                <th>Rute Perjalanan</th>
-                                <th>Status</th>
-                                <th>Estimasi Tiba (ETA)</th>
-                                <th style="text-align:right;">Aksi</th>
+                                <th>{{ __('Tracking ID') }}</th>
+                                <th>{{ __('Rute Perjalanan') }}</th>
+                                <th>{{ __('Status') }}</th>
+                                <th>{{ __('Estimasi Tiba (ETA)') }}</th>
+                                <th style="text-align:right;">{{ __('Aksi') }}</th>
                             </tr>
                         </thead>
                         <tbody>

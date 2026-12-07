@@ -1,42 +1,20 @@
-@extends('layouts.app', ['title' => 'Kendala Pengiriman'])
+@extends('layouts.app', ['title' => __('Kendala')])
 
 @section('body')
 <div class="shell">
     @include('layouts.sidebar')
 
     <main class="main">
-        <header class="topbar">
-            <div class="breadcrumb">
-                <a href="{{ route('dashboard') }}">CargoTrace</a>
-                <span class="breadcrumb-separator"><i data-lucide="chevron-right" style="width:14px;height:14px;"></i></span>
-                <span class="breadcrumb-current">Kendala Pengiriman</span>
-            </div>
-            <div class="user-menu">
-                <div class="user-info">
-                    <div class="user-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
-                    <div class="user-meta">
-                        <span class="user-name">{{ auth()->user()->name }}</span>
-                        <span class="user-role-badge">{{ ucfirst(auth()->user()->role) }}</span>
-                    </div>
-                </div>
-                <form method="post" action="{{ route('logout') }}" style="margin:0;">
-                    @csrf
-                    <button class="button button-secondary button-sm" type="submit">
-                        <i data-lucide="log-out" style="width:14px;height:14px;"></i>
-                        <span>Keluar</span>
-                    </button>
-                </form>
-            </div>
-        </header>
+        @include('layouts.topbar', ['current' => __('Kendala')])
 
         <section class="content">
             <div class="page-header">
                 <div>
                     <div class="welcome-badge">
                         <i data-lucide="alert-triangle" style="width:13px;height:13px;color:var(--alert-amber);"></i>
-                        <span>Pusat Resolusi Masalah</span>
+                        <span>{{ __('Kendala (Exceptions)') }}</span>
                     </div>
-                    <h1 class="headline">Kendala Pengiriman</h1>
+                    <h1 class="headline">{{ __('Kendala') }}</h1>
                     <p class="lead">Daftar kendala perjalanan, anomali status, dan perkembangan penanganan kasus operasional kargo.</p>
                 </div>
             </div>

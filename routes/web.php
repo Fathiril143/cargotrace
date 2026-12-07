@@ -1,15 +1,23 @@
 <?php
 
+use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\ShipmentController;
-use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\IntegrationController;
-use App\Http\Controllers\AdminController;
+use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PublicTrackingController;
+use App\Http\Controllers\ShipmentController;
 use App\Http\Controllers\TrackingController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => auth()->check() ? redirect()->route('dashboard') : redirect()->route('login'));
+
+Route::get('/locale/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
+
+Route::get('/track', [PublicTrackingController::class, 'index'])->name('public.track');
+Route::get('/track/{shipmentNumber}', [PublicTrackingController::class, 'show'])->name('public.track.show');
+Route::get('/receipt/{publicToken}', [PublicTrackingController::class, 'receipt'])->name('public.receipt');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -36,6 +44,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/shipments/{shipment}', [ShipmentController::class, 'update'])->middleware('role:admin,operator')->name('shipments.update');
     Route::delete('/shipments/{shipment}', [ShipmentController::class, 'destroy'])->middleware('role:admin')->name('shipments.destroy');
     Route::get('/shipments/{shipment}', [ShipmentController::class, 'show'])->name('shipments.show');
+    Route::get('/shipments/{shipment}/receipt', [ShipmentController::class, 'receipt'])->name('shipments.receipt');
+    Route::patch('/shipments/{shipment}/payment', [ShipmentController::class, 'confirmPayment'])->middleware('role:admin,operator')->name('shipments.payment.confirm');
     Route::patch('/shipments/{shipment}/status', [ShipmentController::class, 'transition'])->middleware('role:admin,operator')->name('shipments.transition');
     Route::post('/shipments/{shipment}/tracking', [ShipmentController::class, 'tracking'])->middleware('role:admin,operator')->name('shipments.tracking');
     Route::post('/shipments/{shipment}/exceptions', [ShipmentController::class, 'openException'])->middleware('role:admin,operator')->name('shipments.exceptions.store');

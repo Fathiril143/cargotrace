@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -936,6 +936,112 @@
             box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18);
         }
 
+        /* Language Switcher */
+        .lang-switcher {
+            position: relative;
+            display: inline-block;
+        }
+        .lang-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 32px;
+            padding: 5px 10px;
+            background: #FFFFFF;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            color: var(--text-heading);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .lang-trigger:hover {
+            background: var(--bg-page);
+            border-color: var(--border-muted);
+        }
+        .lang-menu {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: calc(100% + 6px);
+            min-width: 190px;
+            background: #FFFFFF;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-dropdown);
+            padding: 6px;
+            z-index: 60;
+        }
+        .lang-switcher.open .lang-menu {
+            display: block;
+        }
+        .lang-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: var(--radius-sm);
+            color: var(--text-body);
+            font-size: 13px;
+            text-decoration: none;
+            transition: background 0.12s ease;
+        }
+        .lang-option:hover {
+            background: var(--bg-page);
+            color: var(--text-heading);
+        }
+        .lang-option.active {
+            background: var(--primary-soft);
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .lang-code {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 20px;
+            border-radius: 4px;
+            background: var(--bg-page-subtle);
+            border: 1px solid var(--border-subtle);
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+        .lang-option.active .lang-code {
+            background: #DBEAFE;
+            border-color: var(--primary-border);
+            color: var(--primary);
+        }
+
+        /* Print Media Styles for Clean Receipts */
+        @media print {
+            @page {
+                margin: 12mm;
+            }
+            body {
+                background: #FFFFFF !important;
+                color: #1E293B !important;
+            }
+            .sidebar, .topbar, .no-print, .receipt-actions {
+                display: none !important;
+            }
+            .shell {
+                display: block !important;
+            }
+            .main, .content {
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+            }
+            .receipt-sheet {
+                box-shadow: none !important;
+                border: 1px solid #CBD5E1 !important;
+                margin: 0 auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+            }
+        }
+
         /* Responsive Breakpoints */
         @media (max-width: 1024px) {
             .shell {
@@ -998,12 +1104,28 @@
 <body>
     @yield('body')
 
-    <!-- Auto initialize Lucide Icons on DOM load -->
+    <!-- Auto initialize Lucide Icons and Language Switcher on DOM load -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons();
             }
+            document.querySelectorAll('[data-lang-switcher]').forEach(function (switcher) {
+                var btn = switcher.querySelector('.lang-trigger');
+                if (!btn) return;
+                btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    var isOpen = switcher.classList.toggle('open');
+                    btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                });
+            });
+            document.addEventListener('click', function () {
+                document.querySelectorAll('[data-lang-switcher].open').forEach(function (s) {
+                    s.classList.remove('open');
+                    var b = s.querySelector('.lang-trigger');
+                    if (b) b.setAttribute('aria-expanded', 'false');
+                });
+            });
         });
     </script>
 </body>

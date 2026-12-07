@@ -95,11 +95,11 @@
 @php
     $isCustomer = auth()->user()->role === 'customer';
     $statusLabels = [
-        'CREATED' => 'Menunggu diproses',
-        'BOOKED' => 'Dipesan',
-        'PICKED_UP' => 'Sudah dijemput',
-        'IN_TRANSIT' => 'Dalam perjalanan',
-        'DELIVERED' => 'Terkirim'
+        'CREATED' => __('Menunggu diproses'),
+        'BOOKED' => __('Dipesan'),
+        'PICKED_UP' => __('Sudah dijemput'),
+        'IN_TRANSIT' => __('Dalam perjalanan'),
+        'DELIVERED' => __('Terkirim')
     ];
 @endphp
 
@@ -107,29 +107,7 @@
     @include('layouts.sidebar')
 
     <main class="main">
-        <header class="topbar">
-            <div class="breadcrumb">
-                <a href="{{ route('dashboard') }}">CargoTrace</a>
-                <span class="breadcrumb-separator"><i data-lucide="chevron-right" style="width:14px;height:14px;"></i></span>
-                <span class="breadcrumb-current">{{ $isCustomer ? 'Pesanan saya' : 'Shipments' }}</span>
-            </div>
-            <div class="user-menu">
-                <div class="user-info">
-                    <div class="user-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
-                    <div class="user-meta">
-                        <span class="user-name">{{ auth()->user()->name }}</span>
-                        <span class="user-role-badge">{{ ucfirst(auth()->user()->role) }}</span>
-                    </div>
-                </div>
-                <form method="post" action="{{ route('logout') }}" style="margin:0;">
-                    @csrf
-                    <button class="button button-secondary button-sm" type="submit">
-                        <i data-lucide="log-out" style="width:14px;height:14px;"></i>
-                        <span>Keluar</span>
-                    </button>
-                </form>
-            </div>
-        </header>
+        @include('layouts.topbar', ['current' => $isCustomer ? __('Pesanan saya') : __('Semua pesanan')])
 
         <section class="content">
             @if (session('success'))
@@ -149,15 +127,15 @@
                 <div>
                     <div class="welcome-badge">
                         <i data-lucide="package" style="width:13px;height:13px;"></i>
-                        <span>{{ $isCustomer ? 'Pengiriman milikmu' : 'Operasional pengiriman' }}</span>
+                        <span>{{ $isCustomer ? __('Pesanan Saya') : __('Semua Pesanan') }}</span>
                     </div>
-                    <h1 class="headline">{{ $isCustomer ? 'Pesanan saya' : 'Kelola pesanan' }}</h1>
+                    <h1 class="headline">{{ $isCustomer ? __('Pesanan saya') : __('Kelola pesanan') }}</h1>
                     <p class="lead">{{ $isCustomer ? 'Lihat pesanan dan perkembangan pengiriman barangmu.' : 'Pilih pesanan untuk memeriksa detail, mengubah status, dan mencatat lokasi.' }}</p>
                 </div>
                 @unless ($isCustomer)
                     <a class="button" href="{{ route('shipments.create') }}">
                         <i data-lucide="plus" style="width:16px;height:16px;"></i>
-                        <span>Buat shipment untuk customer</span>
+                        <span>{{ __('Buat shipment untuk customer') }}</span>
                     </a>
                 @endunless
             </div>
@@ -167,19 +145,19 @@
                 <div class="status-summary-grid">
                     <a href="{{ route('shipments.index') }}" class="summary-card-link {{ request('status') ? '' : 'selected' }}">
                         <span class="summary-card-num font-mono">{{ number_format($statusCounts->sum()) }}</span>
-                        <span class="summary-card-label">Semua pesanan</span>
+                        <span class="summary-card-label">{{ __('Semua pesanan') }}</span>
                     </a>
                     <a href="{{ route('shipments.index', ['status'=>'CREATED']) }}" class="summary-card-link {{ request('status') === 'CREATED' ? 'selected' : '' }}">
                         <span class="summary-card-num font-mono">{{ number_format($statusCounts['CREATED'] ?? 0) }}</span>
-                        <span class="summary-card-label">Menunggu diproses</span>
+                        <span class="summary-card-label">{{ __('Menunggu diproses') }}</span>
                     </a>
                     <a href="{{ route('shipments.index', ['status'=>'IN_TRANSIT']) }}" class="summary-card-link {{ request('status') === 'IN_TRANSIT' ? 'selected' : '' }}">
                         <span class="summary-card-num font-mono">{{ number_format($statusCounts['IN_TRANSIT'] ?? 0) }}</span>
-                        <span class="summary-card-label">Dalam perjalanan</span>
+                        <span class="summary-card-label">{{ __('Dalam perjalanan') }}</span>
                     </a>
                     <a href="{{ route('shipments.index', ['status'=>'DELIVERED']) }}" class="summary-card-link {{ request('status') === 'DELIVERED' ? 'selected' : '' }}">
                         <span class="summary-card-num font-mono">{{ number_format($statusCounts['DELIVERED'] ?? 0) }}</span>
-                        <span class="summary-card-label">Terkirim</span>
+                        <span class="summary-card-label">{{ __('Terkirim') }}</span>
                     </a>
                 </div>
             @endif
@@ -188,15 +166,15 @@
             <form method="get" class="filter-card">
                 <div class="filters-main-grid">
                     <div class="field" style="margin:0;">
-                        <label for="q">Cari nomor pesanan</label>
+                        <label for="q">{{ __('Cari nomor pesanan') }}</label>
                         <div style="position:relative;">
-                            <input id="q" type="search" name="q" value="{{ request('q') }}" placeholder="Ketik nomor resi / shipment ID..." maxlength="80">
+                            <input id="q" type="search" name="q" value="{{ request('q') }}" placeholder="CT-... / INV-..." maxlength="80">
                         </div>
                     </div>
                     <div class="field" style="margin:0;">
-                        <label for="status">Filter Status</label>
+                        <label for="status">{{ __('Filter Status') }}</label>
                         <select id="status" name="status">
-                            <option value="">Semua status</option>
+                            <option value="">{{ __('Semua status') }}</option>
                             @foreach ($statuses as $status)
                                 <option value="{{ $status }}" @selected(request('status') === $status)>
                                     {{ $statusLabels[$status] ?? $status }}
@@ -277,11 +255,11 @@
                 <div class="filter-actions">
                     <button class="button" type="submit">
                         <i data-lucide="filter" style="width:14px;height:14px;"></i>
-                        <span>Terapkan filter</span>
+                        <span>{{ __('Terapkan filter') }}</span>
                     </button>
                     <a class="button button-secondary" href="{{ route('shipments.index') }}">
                         <i data-lucide="rotate-ccw" style="width:14px;height:14px;"></i>
-                        <span>Reset filter</span>
+                        <span>{{ __('Reset filter') }}</span>
                     </a>
                 </div>
             </form>
@@ -291,27 +269,28 @@
                 <div class="panel-header" style="padding:18px 24px;margin:0;">
                     <div class="panel-title">
                         <i data-lucide="list" style="width:18px;height:18px;color:var(--primary);"></i>
-                        <span>{{ $isCustomer ? 'Daftar pesanan saya' : 'Daftar pesanan customer' }}</span>
+                        <span>{{ $isCustomer ? __('Pesanan Saya') : __('Semua Pesanan') }}</span>
                     </div>
-                    <span class="chart-badge font-mono">{{ number_format($shipments->total()) }} Hasil</span>
+                    <span class="chart-badge font-mono">{{ number_format($shipments->total()) }}</span>
                 </div>
 
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>{{ $isCustomer ? 'Nomor pesanan' : 'Nomor shipment' }}</th>
+                                <th>{{ __('Tracking ID') }}</th>
                                 @if (! $isCustomer)<th>Customer</th>@endif
-                                <th>Rute Perjalanan</th>
-                                <th>Jasa Pengiriman</th>
-                                <th>Status</th>
-                                <th>Perkiraan tiba</th>
-                                <th style="text-align:right;">Tindakan</th>
+                                <th>{{ __('Rute Perjalanan') }}</th>
+                                <th>{{ __('Status') }}</th>
+                                <th>{{ __('Status Pembayaran') }}</th>
+                                <th>{{ __('Estimasi Tiba (ETA)') }}</th>
+                                <th style="text-align:right;">{{ __('Aksi') }}</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse ($shipments as $shipment)
                                 @php
+                                    $isPaid = $shipment->payment_status === 'PAID';
                                     $statusClass = match($shipment->status) {
                                         'DELIVERED' => 'status-delivered',
                                         'IN_TRANSIT' => 'status-in-transit',
@@ -336,12 +315,7 @@
                                             <i data-lucide="arrow-right" style="width:13px;height:13px;color:var(--primary);"></i>
                                             <span>{{ $shipment->destination->city ?? $shipment->destination->name }}</span>
                                         </div>
-                                    </td>
-                                    <td>
-                                        <div style="display:flex;align-items:center;gap:6px;">
-                                            <i data-lucide="truck" style="width:13px;height:13px;color:var(--text-muted);"></i>
-                                            <span>{{ $shipment->carrier->name }}</span>
-                                        </div>
+                                        <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">{{ $shipment->carrier->name }}</div>
                                     </td>
                                     <td>
                                         <span class="status-pill {{ $statusClass }}">
@@ -349,13 +323,24 @@
                                         </span>
                                     </td>
                                     <td>
+                                        <span class="status-pill {{ $isPaid ? 'status-delivered' : 'status-pending' }}" style="font-size:11px;">
+                                            {{ $isPaid ? __('LUNAS') : __('BELUM BAYAR') }}
+                                        </span>
+                                        <div class="font-mono" style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">
+                                            Rp {{ number_format((float) $shipment->total_amount, 0, ',', '.') }}
+                                        </div>
+                                    </td>
+                                    <td>
                                         <span class="timestamp" style="color:var(--text-muted);">
                                             {{ $shipment->estimated_arrival_at?->format('d M Y, H:i') ?? $shipment->expected_arrival_at->format('d M Y, H:i') }}
                                         </span>
                                     </td>
-                                    <td style="text-align:right;">
+                                    <td style="text-align:right;white-space:nowrap;">
+                                        <a class="button button-secondary button-sm" href="{{ route('shipments.receipt', $shipment) }}" title="{{ __('Lihat Struk / Cetak Invoice') }}">
+                                            <i data-lucide="receipt" style="width:13px;height:13px;"></i>
+                                        </a>
                                         <a class="button button-secondary button-sm" href="{{ route('shipments.show', $shipment) }}">
-                                            <span>{{ $isCustomer ? 'Detail' : ($shipment->status === 'CREATED' ? 'Proses' : 'Kelola') }}</span>
+                                            <span>{{ __('Detail') }}</span>
                                             <i data-lucide="chevron-right" style="width:13px;height:13px;"></i>
                                         </a>
                                     </td>

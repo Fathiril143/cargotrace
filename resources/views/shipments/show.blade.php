@@ -252,12 +252,13 @@
     $isCustomer = auth()->user()->role === 'customer';
     $canManage = in_array(auth()->user()->role, ['admin', 'operator'], true);
     $statusLabels = [
-        'CREATED' => 'Menunggu diproses',
-        'BOOKED' => 'Sudah dipesan',
-        'PICKED_UP' => 'Sudah dijemput',
-        'IN_TRANSIT' => 'Dalam perjalanan',
-        'DELIVERED' => 'Terkirim'
+        'CREATED' => __('Menunggu diproses'),
+        'BOOKED' => __('Sudah dipesan'),
+        'PICKED_UP' => __('Sudah dijemput'),
+        'IN_TRANSIT' => __('Dalam perjalanan'),
+        'DELIVERED' => __('Terkirim')
     ];
+    $isPaid = $shipment->payment_status === 'PAID';
     $statusClass = match($shipment->status) {
         'DELIVERED' => 'status-delivered',
         'IN_TRANSIT' => 'status-in-transit',
@@ -270,29 +271,7 @@
     @include('layouts.sidebar')
 
     <main class="main">
-        <header class="topbar">
-            <div class="breadcrumb">
-                <a href="{{ route('shipments.index') }}">{{ $isCustomer ? 'Pesanan saya' : 'Semua pesanan' }}</a>
-                <span class="breadcrumb-separator"><i data-lucide="chevron-right" style="width:14px;height:14px;"></i></span>
-                <span class="breadcrumb-current font-mono">{{ $shipment->shipment_number }}</span>
-            </div>
-            <div class="user-menu">
-                <div class="user-info">
-                    <div class="user-avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
-                    <div class="user-meta">
-                        <span class="user-name">{{ auth()->user()->name }}</span>
-                        <span class="user-role-badge">{{ ucfirst(auth()->user()->role) }}</span>
-                    </div>
-                </div>
-                <form method="post" action="{{ route('logout') }}" style="margin:0;">
-                    @csrf
-                    <button class="button button-secondary button-sm" type="submit">
-                        <i data-lucide="log-out" style="width:14px;height:14px;"></i>
-                        <span>Keluar</span>
-                    </button>
-                </form>
-            </div>
-        </header>
+        @include('layouts.topbar', ['current' => $shipment->shipment_number])
 
         <section class="content">
             @if(session('success'))
@@ -314,7 +293,7 @@
                 <div>
                     <div class="welcome-badge">
                         <i data-lucide="box" style="width:13px;height:13px;"></i>
-                        <span>Detail Kargo & Live Tracking</span>
+                        <span>{{ __('Detail Kargo & Live Tracking') }}</span>
                     </div>
                     <h1 class="headline font-mono" style="font-size:30px;">{{ $shipment->shipment_number }}</h1>
                     <p class="lead" style="display:flex;align-items:center;gap:8px;font-weight:500;">
@@ -326,11 +305,25 @@
                     </p>
                 </div>
 
-                @if($canManage)
-                    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <a class="button" href="{{ route('shipments.receipt', $shipment) }}">
+                        <i data-lucide="receipt" style="width:15px;height:15px;"></i>
+                        <span>{{ __('Lihat Struk / Cetak Invoice') }}</span>
+                    </a>
+                    @if(!$isPaid)
+                        <form method="post" action="{{ route('shipments.payment.confirm', $shipment) }}" style="margin:0;">
+                            @csrf
+                            @method('PATCH')
+                            <button class="button" type="submit" style="background:var(--status-success);border-color:var(--status-success);">
+                                <i data-lucide="check-circle-2" style="width:15px;height:15px;"></i>
+                                <span>{{ $canManage ? __('Konfirmasi Pembayaran') : __('Simulasi Bayar Sekarang') }}</span>
+                            </button>
+                        </form>
+                    @endif
+                    @if($canManage)
                         <a class="button button-secondary" href="{{ route('shipments.edit', $shipment) }}">
                             <i data-lucide="edit-3" style="width:15px;height:15px;"></i>
-                            <span>Edit shipment</span>
+                            <span>{{ __('Edit shipment') }}</span>
                         </a>
                         @if(auth()->user()->role === 'admin')
                             <form method="post" action="{{ route('shipments.destroy', $shipment) }}" onsubmit="return confirm('Arsipkan shipment ini?')" style="margin:0;">
@@ -338,12 +331,12 @@
                                 @method('DELETE')
                                 <button class="button button-danger" type="submit">
                                     <i data-lucide="trash-2" style="width:15px;height:15px;"></i>
-                                    <span>Arsipkan</span>
+                                    <span>{{ __('Arsipkan') }}</span>
                                 </button>
                             </form>
                         @endif
-                    </div>
-                @endif
+                    @endif
+                </div>
             </div>
 
             <!-- Role Context Alert -->
@@ -442,14 +435,21 @@
 
                 <article class="kpi-card">
                     <div class="kpi-top">
-                        <span class="kpi-label">Jasa Pengiriman</span>
-                        <div class="kpi-icon-wrap kpi-icon-amber">
-                            <i data-lucide="truck" style="width:18px;height:18px;"></i>
+                        <span class="kpi-label">{{ __('Status Pembayaran') }}</span>
+                        <div class="kpi-icon-wrap {{ $isPaid ? 'kpi-icon-emerald' : 'kpi-icon-amber' }}">
+                            <i data-lucide="credit-card" style="width:18px;height:18px;"></i>
                         </div>
                     </div>
                     <div>
-                        <div class="kpi-value" style="font-size:18px;">{{ $shipment->carrier->name }}</div>
-                        <div class="kpi-subtitle font-mono">{{ $shipment->carrier->code }}</div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                            <span class="status-pill {{ $isPaid ? 'status-delivered' : 'status-pending' }}" style="font-size:12px;">
+                                {{ $isPaid ? __('LUNAS') : __('BELUM BAYAR') }}
+                            </span>
+                            <span class="font-mono" style="font-size:15px;font-weight:700;color:var(--text-heading);">
+                                Rp {{ number_format((float) $shipment->total_amount, 0, ',', '.') }}
+                            </span>
+                        </div>
+                        <div class="kpi-subtitle font-mono">{{ $shipment->invoice_number ?? 'INV' }} · {{ $shipment->carrier->name }}</div>
                     </div>
                 </article>
             </div>
