@@ -1,21 +1,21 @@
-# CargoTrace Entity Relationship Diagram
+# ERD CargoTrace
 
-This ERD reflects the current Laravel migrations. It focuses on CargoTrace business data; Laravel infrastructure tables such as sessions, cache, jobs, password reset tokens, and Sanctum tokens are omitted.
+Diagram ini mengikuti migration Laravel saat ini. Tabel bawaan Laravel seperti `sessions`, `cache`, `jobs`, `password_reset_tokens`, dan `personal_access_tokens` tidak ditampilkan karena bukan data utama pengiriman.
 
 ```mermaid
 erDiagram
-    USERS ||--o{ SHIPMENTS : "customer owns"
-    CARRIERS ||--o{ SHIPMENTS : "handles"
-    LOCATIONS ||--o{ SHIPMENTS : "origin"
-    LOCATIONS ||--o{ SHIPMENTS : "destination"
-    SHIPMENTS ||--o{ SHIPMENT_ITEMS : "contains"
-    SHIPMENTS ||--o{ TRACKING_EVENTS : "has history"
-    SHIPMENTS ||--o{ SHIPMENT_EXCEPTIONS : "has issues"
-    LOCATIONS o|--o{ TRACKING_EVENTS : "event location"
-    USERS o|--o{ TRACKING_EVENTS : "recorded by"
-    USERS o|--o{ SHIPMENT_EXCEPTIONS : "reported by"
-    USERS o|--o{ AUDIT_LOGS : "performed by"
-    USERS ||--o{ NOTIFICATIONS : "receives logically"
+    USERS ||--o{ SHIPMENTS : "pelanggan"
+    CARRIERS ||--o{ SHIPMENTS : "mengangkut"
+    LOCATIONS ||--o{ SHIPMENTS : "asal"
+    LOCATIONS ||--o{ SHIPMENTS : "tujuan"
+    SHIPMENTS ||--o{ SHIPMENT_ITEMS : "berisi"
+    SHIPMENTS ||--o{ TRACKING_EVENTS : "memiliki riwayat"
+    SHIPMENTS ||--o{ SHIPMENT_EXCEPTIONS : "memiliki kendala"
+    LOCATIONS o|--o{ TRACKING_EVENTS : "lokasi kejadian"
+    USERS o|--o{ TRACKING_EVENTS : "dicatat oleh"
+    USERS o|--o{ SHIPMENT_EXCEPTIONS : "dilaporkan oleh"
+    USERS o|--o{ AUDIT_LOGS : "melakukan aksi"
+    USERS ||--o{ NOTIFICATIONS : "menerima secara logis"
 
     USERS {
         bigint id PK
@@ -46,13 +46,30 @@ erDiagram
     SHIPMENTS {
         bigint id PK
         string shipment_number UK
+        string invoice_number UK
         bigint customer_id FK
         bigint carrier_id FK
         bigint origin_location_id FK
         bigint destination_location_id FK
+        string sender_name
+        string sender_phone
+        text sender_address
+        string recipient_name
+        string recipient_phone
+        text recipient_address
         string cargo_type
+        string service_type
         decimal weight_kg
         decimal volume_m3
+        string dimensions_cm
+        decimal base_rate
+        decimal insurance_fee
+        decimal tax_amount
+        decimal total_amount
+        string payment_method
+        string payment_status
+        datetime paid_at
+        string public_token UK
         datetime expected_departure_at
         datetime expected_arrival_at
         datetime estimated_arrival_at
@@ -110,18 +127,18 @@ erDiagram
     }
 ```
 
-## Relationship guide
+## Panduan hubungan
 
-| Relationship | Cardinality | Implementation |
+| Hubungan | Kardinalitas | Implementasi |
 | --- | --- | --- |
-| Customer → shipments | One to many | `shipments.customer_id` references `users.id`. Only users with the `customer` role can be selected as shipment owners. |
-| Carrier → shipments | One to many | `shipments.carrier_id` references `carriers.id`. |
-| Origin / destination → shipments | One to many each | `origin_location_id` and `destination_location_id` both reference `locations.id`. |
-| Shipment → items | One to many | `shipment_items.shipment_id` references `shipments.id`. |
-| Shipment → tracking events | One to many | `tracking_events.shipment_id` references `shipments.id`; new events preserve the timeline. |
-| Shipment → exceptions | One to many | `shipment_exceptions.shipment_id` references `shipments.id`. |
-| Location / actor → tracking event | Optional one to many | `location_id` and `created_by` are nullable foreign keys. Coordinates may also be stored directly on the event. |
-| Actor → exception / audit log | Optional one to many | `created_by` / `user_id` are nullable foreign keys. |
-| User → notifications | Logical one to many | Laravel's polymorphic `notifiable_type` + `notifiable_id` pair; this is **not** a database foreign key. |
+| Pelanggan → pengiriman | Satu ke banyak | `shipments.customer_id` mengacu ke `users.id`. |
+| Carrier → pengiriman | Satu ke banyak | `shipments.carrier_id` mengacu ke `carriers.id`. |
+| Lokasi asal / tujuan → pengiriman | Satu ke banyak | Kedua kolom lokasi pada `shipments` mengacu ke `locations.id`. |
+| Pengiriman → barang | Satu ke banyak | `shipment_items.shipment_id` mengacu ke `shipments.id`. |
+| Pengiriman → riwayat pelacakan | Satu ke banyak | `tracking_events.shipment_id` mengacu ke `shipments.id`. |
+| Pengiriman → kendala | Satu ke banyak | `shipment_exceptions.shipment_id` mengacu ke `shipments.id`. |
+| Lokasi / pengguna → peristiwa pelacakan | Opsional, satu ke banyak | `location_id` dan `created_by` boleh kosong; koordinat juga bisa tersimpan langsung pada peristiwa. |
+| Pengguna → kendala / log audit | Opsional, satu ke banyak | `created_by` dan `user_id` boleh kosong. |
+| Pengguna → notifikasi | Logis, satu ke banyak | Pasangan `notifiable_type` dan `notifiable_id` bersifat polimorfik; tidak ada foreign key database. |
 
-`PK` = primary key, `FK` = foreign key, `UK` = unique key. Timestamps (`created_at`, `updated_at`) are omitted from the diagram to keep it readable. `audit_logs.entity_type` + `entity_id` record the affected entity but are not a foreign key. Admins and operators create shipments for customers; customers can only read shipments assigned to their account.
+`PK` = kunci utama, `FK` = kunci relasi, `UK` = nilai unik. Kolom `created_at` dan `updated_at` disembunyikan agar diagram mudah dibaca. Nomor struk, nominal biaya, status pembayaran, dan token tautan publik tersimpan langsung di `shipments`; aplikasi ini tidak memiliki tabel `invoices` atau `payments` tersendiri. `audit_logs.entity_type` + `entity_id` mencatat data yang diubah tetapi bukan foreign key. Admin dan operator membuat pengiriman untuk pelanggan; pelanggan hanya dapat melihat pengiriman miliknya.
